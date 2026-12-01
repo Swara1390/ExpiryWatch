@@ -44,7 +44,7 @@ export default function Upload() {
       setFormType(res.data.document_type || 'Unknown');
       setFormDate(res.data.expiry_date || '');
     } catch (err) {
-      setError(err.response?.data?.detail || 'Extraction failed. Please try again or check the file format.');
+      setError(getErrorMessage(err, 'Extraction failed. Please try again or check the file format.'));
     } finally {
       setExtracting(false);
     }

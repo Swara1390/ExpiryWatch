@@ -28,6 +28,10 @@ def extract_image_text(image_bytes: bytes) -> str:
         image = Image.open(io.BytesIO(image_bytes))
         if image.mode != "RGB":
             image = image.convert("RGB")
+        # Downscale very large images to keep memory low on Render free tier
+        max_dim = 1400
+        if max(image.size) > max_dim:
+            image.thumbnail((max_dim, max_dim), Image.Resampling.LANCZOS)
         buf = io.BytesIO()
         image.save(buf, format="PNG")
         engine = _get_ocr_engine()
@@ -37,7 +41,7 @@ def extract_image_text(image_bytes: bytes) -> str:
         return "\n".join(line[1] for line in result if len(line) >= 2 and line[1]).strip()
     except Exception as e:
         print(f"Error running image OCR: {e}")
-        return ""
+        raise ValueError(f"Image OCR failed: {e}")
 
 
 def extract_pdf_text(file_bytes: bytes) -> str:
