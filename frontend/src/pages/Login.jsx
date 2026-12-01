@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import api, { getErrorMessage } from '../api';
-import { Sparkles, Loader2 } from 'lucide-react';
+import { Loader2, ArrowRight } from 'lucide-react';
 
 export default function Login({ setUser }) {
   const [email, setEmail] = useState('');
@@ -14,16 +14,16 @@ export default function Login({ setUser }) {
     e.preventDefault();
     setError('');
     setLoading(true);
-    
+
     try {
       const trimmedEmail = email.trim().toLowerCase();
       const res = await api.post('/login', { email: trimmedEmail, password });
-      
+
       const token = res.data?.session_id;
       if (token) {
         localStorage.setItem('session_id', token);
       }
-      
+
       if (res.data?.user) {
         setUser(res.data.user);
       } else {
@@ -39,73 +39,78 @@ export default function Login({ setUser }) {
   };
 
   return (
-    <div className="w-full max-w-md mx-auto mt-16 sm:mt-24">
-      <div className="text-center mb-10">
-        <h2 className="font-display text-6xl uppercase tracking-tight text-carbon leading-none mb-4">
-          Welcome Back
-        </h2>
-        <p className="font-sans text-slate text-lg">
-          Know before it expires.
+    <div className="min-h-[calc(100vh-4rem)] bg-bone dark:bg-zinc-950 py-14 sm:py-20 px-4 transition-colors duration-300">
+      <div className="w-full max-w-md mx-auto">
+        <div className="text-center mb-10">
+          <p className="lab-label text-[11px] text-smoke dark:text-zinc-500 mb-3">
+            ExpiryTrack · Account Access
+          </p>
+          <h1 className="text-4xl sm:text-[48px] font-medium tracking-tightest text-ink dark:text-zinc-100 leading-[1.11] mb-3">
+            Welcome <span className="text-gradient-iris">back.</span>
+          </h1>
+          <p className="text-smoke dark:text-zinc-400 text-base sm:text-lg font-normal">
+            Know before every document expires.
+          </p>
+        </div>
+
+        <div className="bg-paper dark:bg-zinc-900 p-8 rounded-2xl border border-ink/5 dark:border-zinc-800 transition-colors duration-300">
+          {error && (
+            <div className="mb-6 p-4 bg-blush dark:bg-red-950/60 border border-ink/5 dark:border-red-800 text-ink dark:text-red-300 rounded-xl text-sm font-normal flex items-center gap-3">
+              <span className="w-2.5 h-2.5 rounded-full bg-red-500 flex-shrink-0"></span>
+              {error}
+            </div>
+          )}
+
+          <form onSubmit={handleSubmit} className="space-y-5">
+            <div>
+              <label className="block lab-label text-[11px] text-smoke dark:text-zinc-400 mb-2">
+                Email Address
+              </label>
+              <input
+                type="email"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                className="w-full px-4 py-3 bg-bone dark:bg-zinc-800 border border-ink/10 dark:border-zinc-700 focus:border-ink dark:focus:border-zinc-400 focus:bg-paper dark:focus:bg-zinc-900 rounded-lg outline-none transition-colors text-ink dark:text-zinc-100 placeholder-smoke/60 dark:placeholder-zinc-600"
+                placeholder="you@example.com"
+              />
+            </div>
+
+            <div>
+              <label className="block lab-label text-[11px] text-smoke dark:text-zinc-400 mb-2">
+                Password
+              </label>
+              <input
+                type="password"
+                required
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                className="w-full px-4 py-3 bg-bone dark:bg-zinc-800 border border-ink/10 dark:border-zinc-700 focus:border-ink dark:focus:border-zinc-400 focus:bg-paper dark:focus:bg-zinc-900 rounded-lg outline-none transition-colors text-ink dark:text-zinc-100 placeholder-smoke/60 dark:placeholder-zinc-600"
+                placeholder="••••••••"
+              />
+            </div>
+
+            <button
+              type="submit"
+              disabled={loading}
+              className="w-full mt-2 bg-ink dark:bg-zinc-100 text-paper dark:text-ink font-medium py-3.5 px-6 rounded-full hover:opacity-90 transition-opacity disabled:opacity-50 flex items-center justify-center gap-2 text-sm tracking-tightest"
+            >
+              {loading ? (
+                <><Loader2 className="w-4 h-4 animate-spin" /> Authenticating...</>
+              ) : (
+                <>Sign In <ArrowRight className="w-4 h-4" /></>
+              )}
+            </button>
+          </form>
+        </div>
+
+        <p className="mt-8 text-center text-smoke dark:text-zinc-500 text-sm">
+          Don't have an account?{' '}
+          <Link to="/signup" className="text-ink dark:text-zinc-200 font-medium hover:underline underline-offset-4">
+            Create one now
+          </Link>
         </p>
       </div>
-
-      <div className="bg-paper p-8 sm:p-10 rounded-[24px] border border-mist shadow-sm">
-        {error && (
-          <div className="mb-8 p-4 bg-red-50 border border-red-200 text-red-700 rounded-lg text-sm font-sans font-medium flex items-center gap-3">
-            <span className="w-2 h-2 rounded-full bg-red-500 flex-shrink-0"></span>
-            {error}
-          </div>
-        )}
-
-        <form onSubmit={handleSubmit} className="space-y-6">
-          <div>
-            <label className="block text-xs font-mono font-medium text-slate uppercase tracking-wider mb-2">
-              Email Address
-            </label>
-            <input
-              type="email"
-              required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              className="w-full px-4 py-3 bg-mist border border-transparent focus:border-carbon focus:bg-paper rounded-lg outline-none transition-colors font-sans text-carbon placeholder-ash"
-              placeholder="you@example.com"
-            />
-          </div>
-
-          <div>
-            <label className="block text-xs font-mono font-medium text-slate uppercase tracking-wider mb-2">
-              Password
-            </label>
-            <input
-              type="password"
-              required
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className="w-full px-4 py-3 bg-mist border border-transparent focus:border-carbon focus:bg-paper rounded-lg outline-none transition-colors font-sans text-carbon placeholder-ash"
-              placeholder="••••••••"
-            />
-          </div>
-
-          <button
-            type="submit"
-            disabled={loading}
-            className="w-full mt-4 bg-carbon text-paper font-sans font-semibold py-4 rounded-lg hover:bg-graphite transition-colors disabled:opacity-50 flex items-center justify-center gap-2 text-base"
-          >
-            {loading ? (
-              <><Loader2 className="w-5 h-5 animate-spin" /> Authenticating</>
-            ) : (
-              'Sign In'
-            )}
-          </button>
-        </form>
-      </div>
-      
-      <p className="mt-8 text-center text-slate font-sans text-sm">
-        Don't have an account?{' '}
-        <Link to="/signup" className="text-carbon font-semibold hover:underline decoration-mint decoration-2 underline-offset-4">
-          Create one now
-        </Link>
-      </p>
     </div>
   );
 }

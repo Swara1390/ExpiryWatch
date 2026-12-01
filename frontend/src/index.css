@@ -2,8 +2,48 @@
 @tailwind components;
 @tailwind utilities;
 
+:root {
+  --color-ink: #222222;
+  --color-paper: #ffffff;
+  --color-bone: #ece2d6;
+  --color-smoke: #4a4846;
+  --color-carbon: #000000;
+  --color-iris: #c094e4;
+  --gradient-iris: linear-gradient(90deg, #4c1d95 0%, #9d174d 55%, #b45309 100%);
+  --color-blush: #f09ec4;
+  --color-rose-mist: #deb3ef;
+  --color-meringue: #ffbe78;
+  --color-mint: #93dfc5;
+  --color-seafoam: #85d6b8;
+  --color-slate-plum: #574853;
+}
+
 @layer base {
   body {
-    @apply bg-gray-50 text-gray-900 antialiased;
+    @apply bg-paper text-ink font-sans antialiased tracking-tightest;
   }
+  .dark body {
+    @apply bg-zinc-950 text-zinc-100;
+  }
+}
+
+.lab-label {
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+  font-feature-settings: "calt" 0, "liga" 0;
+  letter-spacing: 0.025em;
+  text-transform: uppercase;
+}
+
+.text-gradient-iris {
+  background: linear-gradient(90deg, #4c1d95 0%, #9d174d 55%, #b45309 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+.dark .text-gradient-iris {
+  background: linear-gradient(90deg, #c094e4 0%, #f7bbe6 50%, #ffb760 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
 }

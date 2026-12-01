@@ -5,6 +5,7 @@ import Login from './pages/Login';
 import Signup from './pages/Signup';
 import Dashboard from './pages/Dashboard';
 import Upload from './pages/Upload';
+import { ThemeProvider } from './ThemeContext';
 import api from './api';
 
 function App() {
@@ -27,24 +28,30 @@ function App() {
   }, []);
 
   if (loading) {
-    return <div className="flex h-screen items-center justify-center">Loading...</div>;
+    return (
+      <div className="flex h-screen items-center justify-center bg-paper dark:bg-zinc-950 text-ink dark:text-zinc-100 lab-label text-xs">
+        Loading ExpiryTrack...
+      </div>
+    );
   }
 
   return (
-    <Router>
-      <div className="min-h-screen bg-gray-50 flex flex-col">
-        <Navbar user={user} setUser={setUser} />
-        <main className="flex-grow container mx-auto px-4 py-8 max-w-5xl">
-          <Routes>
-            <Route path="/" element={user ? <Navigate to="/dashboard" /> : <Navigate to="/login" />} />
-            <Route path="/login" element={!user ? <Login setUser={setUser} /> : <Navigate to="/dashboard" />} />
-            <Route path="/signup" element={!user ? <Signup setUser={setUser} /> : <Navigate to="/dashboard" />} />
-            <Route path="/dashboard" element={user ? <Dashboard /> : <Navigate to="/login" />} />
-            <Route path="/upload" element={user ? <Upload /> : <Navigate to="/login" />} />
-          </Routes>
-        </main>
-      </div>
-    </Router>
+    <ThemeProvider>
+      <Router>
+        <div className="min-h-screen bg-paper dark:bg-zinc-950 flex flex-col transition-colors duration-300">
+          <Navbar user={user} setUser={setUser} />
+          <main className="flex-grow w-full">
+            <Routes>
+              <Route path="/" element={user ? <Navigate to="/dashboard" /> : <Navigate to="/login" />} />
+              <Route path="/login" element={!user ? <Login setUser={setUser} /> : <Navigate to="/dashboard" />} />
+              <Route path="/signup" element={!user ? <Signup setUser={setUser} /> : <Navigate to="/dashboard" />} />
+              <Route path="/dashboard" element={user ? <Dashboard /> : <Navigate to="/login" />} />
+              <Route path="/upload" element={user ? <Upload /> : <Navigate to="/login" />} />
+            </Routes>
+          </main>
+        </div>
+      </Router>
+    </ThemeProvider>
   );
 }
 

@@ -1,10 +1,24 @@
 import React from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import api from '../api';
-import { LogOut, Plus as PlusIcon, Home, Sparkles } from 'lucide-react';
+import { LogOut, Plus as PlusIcon, Moon, Sun } from 'lucide-react';
+import { useTheme } from '../ThemeContext';
+
+function DotClusterLogo() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+      <circle cx="6" cy="5" r="2" />
+      <circle cx="13.5" cy="4.5" r="1.5" />
+      <circle cx="10" cy="10" r="2.2" />
+      <circle cx="4.5" cy="14.5" r="1.5" />
+      <circle cx="14.5" cy="14" r="2" />
+    </svg>
+  );
+}
 
 export default function Navbar({ user, setUser }) {
   const navigate = useNavigate();
+  const { dark, setDark } = useTheme();
 
   const handleLogout = async () => {
     try {
@@ -19,34 +33,69 @@ export default function Navbar({ user, setUser }) {
   };
 
   return (
-    <div className="pt-6 pb-2 px-4 sm:px-6">
-      <nav className="bg-paper shadow-sm border border-mist rounded-[24px] max-w-5xl mx-auto h-16 flex items-center justify-between px-6 sticky top-6 z-50">
-        <Link to="/" className="text-2xl font-display uppercase tracking-tight text-carbon flex items-center gap-2 hover:-translate-y-0.5 transition-transform">
-          <Sparkles className="w-5 h-5 text-voltage" />
-          ExpiryWatch
+    <header className="w-full bg-paper dark:bg-zinc-950 border-b border-ink/5 dark:border-zinc-800/80 transition-colors duration-300">
+      <nav className="max-w-[1200px] mx-auto h-16 px-6 sm:px-12 flex items-center justify-between">
+        <Link
+          to="/"
+          className="text-[19px] font-medium tracking-tightest text-ink dark:text-zinc-100 flex items-center gap-2.5 lowercase hover:opacity-80 transition-opacity"
+        >
+          <DotClusterLogo />
+          <span>expirytrack</span>
         </Link>
 
-        {user ? (
-          <div className="flex items-center gap-4 text-xs font-mono uppercase tracking-widest">
-            <Link to="/dashboard" className="hidden sm:flex items-center gap-2 text-slate hover:text-carbon transition-colors">
-              <Home className="w-4 h-4" /> Dashboard
-            </Link>
-            <Link to="/upload" className="flex items-center gap-2 text-carbon bg-mist hover:bg-ash px-4 py-2 rounded-full transition-colors font-sans font-semibold normal-case text-sm tracking-normal">
-              <PlusIcon className="w-4 h-4" /> Add Document
-            </Link>
-            <div className="h-4 w-px bg-mist hidden sm:block"></div>
-            <span className="text-slate hidden md:block">{user.email}</span>
-            <button onClick={handleLogout} className="flex items-center gap-2 text-slate hover:text-red-600 transition-colors">
-              <LogOut className="w-4 h-4" /> <span className="hidden sm:inline">Logout</span>
-            </button>
-          </div>
-        ) : (
-          <div className="flex items-center gap-4 text-sm font-sans font-semibold">
-            <Link to="/login" className="text-slate hover:text-carbon transition-colors px-3 py-1.5">Login</Link>
-            <Link to="/signup" className="bg-carbon text-paper px-5 py-2.5 rounded-full hover:bg-graphite transition-colors">Sign up</Link>
-          </div>
-        )}
+        <div className="flex items-center gap-3 sm:gap-5">
+          <button
+            onClick={() => setDark(!dark)}
+            className="p-2 rounded-full text-smoke dark:text-zinc-400 hover:text-ink dark:hover:text-zinc-100 hover:bg-bone dark:hover:bg-zinc-900 transition-colors"
+            title={dark ? 'Switch to light mode' : 'Switch to dark mode'}
+          >
+            {dark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+          </button>
+
+          {user ? (
+            <div className="flex items-center gap-4 sm:gap-6">
+              <Link
+                to="/dashboard"
+                className="hidden sm:inline-block text-sm font-normal text-smoke dark:text-zinc-400 hover:text-ink dark:hover:text-zinc-100 transition-colors"
+              >
+                Dashboard
+              </Link>
+              <span className="lab-label text-[11px] text-smoke dark:text-zinc-500 hidden md:inline-block">
+                {user.email}
+              </span>
+              <Link
+                to="/upload"
+                className="flex items-center gap-1.5 bg-ink dark:bg-zinc-100 text-paper dark:text-ink px-5 py-2.5 rounded-full text-sm font-medium tracking-tightest hover:opacity-90 transition-opacity"
+              >
+                <PlusIcon className="w-4 h-4" /> Add Document
+              </Link>
+              <button
+                onClick={handleLogout}
+                className="flex items-center gap-1.5 text-sm font-medium text-smoke dark:text-zinc-400 hover:text-ink dark:hover:text-zinc-100 transition-colors"
+                title="Logout"
+              >
+                <LogOut className="w-4 h-4" />
+                <span className="hidden sm:inline">Logout</span>
+              </button>
+            </div>
+          ) : (
+            <div className="flex items-center gap-3 sm:gap-4 text-sm font-medium">
+              <Link
+                to="/login"
+                className="text-ink dark:text-zinc-200 hover:opacity-70 transition-opacity px-3 py-2"
+              >
+                Log In
+              </Link>
+              <Link
+                to="/signup"
+                className="bg-ink dark:bg-zinc-100 text-paper dark:text-ink px-6 py-2.5 rounded-full hover:opacity-90 transition-opacity"
+              >
+                Get Started
+              </Link>
+            </div>
+          )}
+        </div>
       </nav>
-    </div>
+    </header>
   );
 }

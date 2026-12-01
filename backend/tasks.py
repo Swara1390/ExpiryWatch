@@ -7,10 +7,10 @@ from database import SessionLocal
 from models import Document, User
 import datetime
 
-def send_email(to_email: str, subject: str, body: str):
+def send_email(to_email: str, subject: str, body: str) -> bool:
     if not settings.SMTP_EMAIL or not settings.SMTP_APP_PASSWORD:
         print("Email credentials not configured. Skipping email.")
-        return
+        return False
 
     msg = MIMEMultipart()
     msg['From'] = settings.SMTP_EMAIL
@@ -25,10 +25,13 @@ def send_email(to_email: str, subject: str, body: str):
         text = msg.as_string()
         server.sendmail(settings.SMTP_EMAIL, to_email, text)
         server.quit()
+        print(f"Email sent to {to_email}: {subject}")
+        return True
     except Exception as e:
         print(f"Failed to send email to {to_email}: {e}")
+        return False
 
-def check_expiries():
+def check_expiries(send_notifications: bool = True):
     db = SessionLocal()
     try:
         today = datetime.date.today()
@@ -48,22 +51,28 @@ def check_expiries():
                 doc.status = "Upcoming"
             else:
                 doc.status = "Safe"
+
+            if not send_notifications:
+                continue
             
-            if days_remaining <= 90 and not doc.notified_90:
-                send_email(user.email, f"ExpiryWatch: {doc.document_type} expires in {days_remaining} days", f"Your {doc.document_type} will expire on {doc.expiry_date}. Please prepare for renewal.")
-                doc.notified_90 = True
-            
-            if days_remaining <= 30 and not doc.notified_30:
-                send_email(user.email, f"Reminder: {doc.document_type} expires in {days_remaining} days", f"Your {doc.document_type} will expire on {doc.expiry_date}.")
-                doc.notified_30 = True
-                
-            if days_remaining <= 7 and not doc.notified_7:
-                send_email(user.email, f"URGENT: {doc.document_type} expires in {days_remaining} days", f"Your {doc.document_type} is expiring very soon ({doc.expiry_date}).")
-                doc.notified_7 = True
-                
             if days_remaining == 1 and not doc.notified_1:
-                send_email(user.email, f"CRITICAL: {doc.document_type} expires TOMORROW", f"Your {doc.document_type} expires tomorrow on {doc.expiry_date}.")
-                doc.notified_1 = True
+                if send_email(user.email, f"CRITICAL: {doc.document_type} expires TOMORROW", f"Your {doc.document_type} expires tomorrow on {doc.expiry_date}."):
+                    doc.notified_1 = True
+                    doc.notified_7 = True
+                    doc.notified_30 = True
+                    doc.notified_90 = True
+            elif days_remaining <= 7 and not doc.notified_7:
+                if send_email(user.email, f"URGENT: {doc.document_type} expires in {days_remaining} days", f"Your {doc.document_type} is expiring very soon ({doc.expiry_date})."):
+                    doc.notified_7 = True
+                    doc.notified_30 = True
+                    doc.notified_90 = True
+            elif days_remaining <= 30 and not doc.notified_30:
+                if send_email(user.email, f"Reminder: {doc.document_type} expires in {days_remaining} days", f"Your {doc.document_type} will expire on {doc.expiry_date}."):
+                    doc.notified_30 = True
+                    doc.notified_90 = True
+            elif days_remaining <= 90 and not doc.notified_90:
+                if send_email(user.email, f"ExpiryTrack: {doc.document_type} expires in {days_remaining} days", f"Your {doc.document_type} will expire on {doc.expiry_date}. Please prepare for renewal."):
+                    doc.notified_90 = True
 
         db.commit()
     except Exception as e:
@@ -72,7 +81,7 @@ def check_expiries():
         db.close()
 
 scheduler = BackgroundScheduler()
-scheduler.add_job(check_expiries, 'interval', hours=24)
+scheduler.add_job(check_expiries, 'cron', hour=12, minute=0)
 
 def start_scheduler():
     scheduler.start()

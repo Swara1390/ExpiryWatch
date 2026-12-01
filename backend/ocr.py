@@ -9,19 +9,36 @@ import fitz  # PyMuPDF
 
 groq_client = Groq(api_key=settings.GROQ_API_KEY) if settings.GROQ_API_KEY else None
 
+TEXT_MODEL = "openai/gpt-oss-120b"
+
+
+def extract_pdf_text(file_bytes: bytes) -> str:
+    """Extract selectable text from up to the first 5 pages of a PDF."""
+    try:
+        doc = fitz.open("pdf", file_bytes)
+        pages_text = []
+        for i in range(min(len(doc), 5)):
+            text = doc[i].get_text().strip()
+            if text:
+                pages_text.append(text)
+        return "\n\n".join(pages_text).strip()
+    except Exception as e:
+        print(f"Error extracting PDF text: {e}")
+        return ""
+
+
 def get_image_base64(file_bytes: bytes, filename: str) -> str:
-    """Converts the uploaded file (PDF or Image) to a JPEG base64 string for Groq Vision."""
+    """Converts the uploaded file (PDF or Image) to a JPEG base64 string."""
     try:
         if filename.lower().endswith('.pdf'):
             doc = fitz.open("pdf", file_bytes)
             if len(doc) == 0:
                 return None
             page = doc[0]
-            pix = page.get_pixmap(matrix=fitz.Matrix(2, 2))  # Better resolution
+            pix = page.get_pixmap(matrix=fitz.Matrix(2, 2))
             img_bytes = pix.tobytes("jpeg")
             return base64.b64encode(img_bytes).decode('utf-8')
         else:
-            # Convert to RGB JPEG to ensure compatibility
             image = Image.open(io.BytesIO(file_bytes))
             if image.mode != 'RGB':
                 image = image.convert('RGB')
@@ -32,67 +49,70 @@ def get_image_base64(file_bytes: bytes, filename: str) -> str:
         print(f"Error converting to image: {e}")
         return None
 
+
 def extract_expiry_info_vision(file_bytes: bytes, filename: str):
     doc_type = "Unknown"
     date_str = None
-    
+
     if not groq_client:
         raise ValueError("GROQ_API_KEY is not configured in the backend .env file. Please add it for AI extraction to work.")
-        
-    base64_image = get_image_base64(file_bytes, filename)
-    if not base64_image:
-        print("Could not process image for vision API.")
-        return {"document_type": doc_type, "expiry_date": date_str}
-        
-    prompt = """
-    Analyze this document image. 
-    1. Identify the Document Name (e.g., Driving License, Passport, Insurance, Certificate, Contract, or Unknown).
-    2. Find the Expiry Date (or 'Valid Until', 'Valid Upto' date). 
-    
-    Return ONLY a JSON object with keys 'document_type' and 'expiry_date'.
-    The 'expiry_date' MUST be in YYYY-MM-DD format. If no expiry date is found, return null.
-    If you cannot confidently identify the document type, return "Unknown".
-    """
-    
+
+    extracted_text = ""
+    if filename.lower().endswith(".pdf"):
+        extracted_text = extract_pdf_text(file_bytes)
+
+    if not extracted_text:
+        raise ValueError(
+            "No selectable text found in this document. Currently only text-based PDFs are supported for automatic extraction (please use Manual Entry for scanned images)."
+        )
+
+    prompt = f"""Analyze the following document text (and filename) and extract two fields:
+1. "document_type": Identify the PRIMARY document name or main heading/title of this document (e.g., "Income Certificate", "Workplace Safety Training Certificate", "Driving License", "Passport", "Health Insurance", "Lease Contract").
+   - IMPORTANT: Focus on the main title/purpose of the document at the top. Do NOT mistake supporting/referenced documents mentioned in the body text (e.g. "Ration Card", "रेशन कार्ड", "Aadhaar", "PAN" listed as proof/reference) for the main document type.
+   - The document may be in English or a regional language (such as Marathi or Hindi, e.g., "उत्पन्नाचा दाखला" -> "Income Certificate"). Always return the document_type in English.
+   - Keep it concise (under 60 characters), or return "Unknown" if it cannot be identified.
+2. "expiry_date": Find the Expiry Date (or 'Valid Until', 'Valid Upto', 'Valid Up To', 'Valid Till', 'Expiration Date'). Return it strictly in YYYY-MM-DD format, or null if no expiry date is present.
+
+Return ONLY a valid JSON object with keys "document_type" and "expiry_date".
+
+Filename: {filename}
+Document text:
+\"\"\"
+{extracted_text[:6000]}
+\"\"\"
+"""
+
     try:
         chat_completion = groq_client.chat.completions.create(
             messages=[
                 {
                     "role": "user",
-                    "content": [
-                        {"type": "text", "text": prompt},
-                        {
-                            "type": "image_url",
-                            "image_url": {
-                                "url": f"data:image/jpeg;base64,{base64_image}",
-                            },
-                        },
-                    ],
+                    "content": prompt,
                 }
             ],
-            model="llama-3.2-11b-vision-preview",
+            model=TEXT_MODEL,
             temperature=0,
-            response_format={"type": "json_object"}
+            response_format={"type": "json_object"},
         )
-        
+
         result_content = chat_completion.choices[0].message.content
         result = json.loads(result_content)
-        
-        doc_type = result.get('document_type', 'Unknown')
-        extracted_date = result.get('expiry_date')
-        
-        # Verify date format
+
+        doc_type = result.get("document_type", "Unknown") or "Unknown"
+        extracted_date = result.get("expiry_date")
+
         if extracted_date:
             try:
                 datetime.strptime(extracted_date, "%Y-%m-%d")
                 date_str = extracted_date
             except ValueError:
                 date_str = None
-                
+
     except Exception as e:
-        print(f"Groq Vision API error: {e}")
+        print(f"Groq API error: {e}")
+        raise ValueError(f"AI extraction failed: {e}")
 
     return {
         "document_type": doc_type,
-        "expiry_date": date_str
+        "expiry_date": date_str,
     }
