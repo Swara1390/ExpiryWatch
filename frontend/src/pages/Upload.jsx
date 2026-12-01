@@ -1,7 +1,7 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import api, { getErrorMessage } from '../api';
-import { UploadCloud, Check, X, Edit2, Loader2, PenTool, Sparkles } from 'lucide-react';
+import { UploadCloud, Check, X, Edit2, Loader2, PenTool, Sparkles, FileUp } from 'lucide-react';
 
 const DOC_TYPES = ["Driving License", "Passport", "Insurance", "Certificate", "Contract"];
 
@@ -18,13 +18,18 @@ export default function Upload() {
   const [formDate, setFormDate] = useState('');
 
   const [saving, setSaving] = useState(false);
+  const extractBtnRef = useRef(null);
   const navigate = useNavigate();
 
   const handleFileChange = (e) => {
+    if (extracting) return;
     if (e.target.files && e.target.files[0]) {
       setFile(e.target.files[0]);
       setError('');
       setExtractedData(null);
+      setTimeout(() => {
+        extractBtnRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }, 100);
     }
   };
 
@@ -91,7 +96,7 @@ export default function Upload() {
             Add a <span className="text-gradient-iris">document.</span>
           </h1>
           <p className="text-smoke dark:text-zinc-400 text-base sm:text-lg max-w-xl mx-auto font-normal">
-            Extract expiry dates automatically from a PDF or enter details manually.
+            Extract expiry dates automatically from a PDF or image, or enter details manually.
           </p>
         </div>
       </section>
@@ -110,14 +115,16 @@ export default function Upload() {
           {!extractedData && (
             <div className="flex flex-wrap justify-center gap-3 mb-8">
               <button
-                onClick={() => { setActiveTab('ai'); setError(''); }}
-                className={`flex items-center gap-2 px-6 py-2.5 rounded-full lab-label text-xs transition-colors ${activeTab === 'ai' ? 'bg-ink dark:bg-zinc-100 text-paper dark:text-ink' : 'bg-paper dark:bg-zinc-900 text-smoke dark:text-zinc-400 border border-ink/10 dark:border-zinc-700 hover:text-ink dark:hover:text-zinc-200'}`}
+                onClick={() => { if (!extracting) { setActiveTab('ai'); setError(''); } }}
+                disabled={extracting}
+                className={`flex items-center gap-2 px-6 py-2.5 rounded-full lab-label text-xs transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${activeTab === 'ai' ? 'bg-ink dark:bg-zinc-100 text-paper dark:text-ink' : 'bg-paper dark:bg-zinc-900 text-smoke dark:text-zinc-400 border border-ink/10 dark:border-zinc-700 hover:text-ink dark:hover:text-zinc-200'}`}
               >
-                <Sparkles className="w-3.5 h-3.5" /> PDF Upload
+                <FileUp className="w-3.5 h-3.5" /> Document Upload
               </button>
               <button
-                onClick={() => { setActiveTab('manual'); setError(''); }}
-                className={`flex items-center gap-2 px-6 py-2.5 rounded-full lab-label text-xs transition-colors ${activeTab === 'manual' ? 'bg-ink dark:bg-zinc-100 text-paper dark:text-ink' : 'bg-paper dark:bg-zinc-900 text-smoke dark:text-zinc-400 border border-ink/10 dark:border-zinc-700 hover:text-ink dark:hover:text-zinc-200'}`}
+                onClick={() => { if (!extracting) { setActiveTab('manual'); setError(''); } }}
+                disabled={extracting}
+                className={`flex items-center gap-2 px-6 py-2.5 rounded-full lab-label text-xs transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${activeTab === 'manual' ? 'bg-ink dark:bg-zinc-100 text-paper dark:text-ink' : 'bg-paper dark:bg-zinc-900 text-smoke dark:text-zinc-400 border border-ink/10 dark:border-zinc-700 hover:text-ink dark:hover:text-zinc-200'}`}
               >
                 <PenTool className="w-3.5 h-3.5" /> Manual Entry
               </button>
@@ -127,7 +134,7 @@ export default function Upload() {
           {/* AI Upload Section */}
           {!extractedData && activeTab === 'ai' && (
             <div className="bg-paper dark:bg-zinc-900 p-8 sm:p-10 rounded-3xl border border-ink/5 dark:border-zinc-800 transition-colors duration-300">
-              <div className="border border-dashed border-ink/20 dark:border-zinc-700 bg-bone dark:bg-zinc-800/60 rounded-2xl p-10 sm:p-12 text-center hover:border-ink/50 dark:hover:border-zinc-500 transition-colors group">
+              <div className={`border border-dashed border-ink/20 dark:border-zinc-700 bg-bone dark:bg-zinc-800/60 rounded-2xl p-10 sm:p-12 text-center transition-colors group ${extracting ? 'opacity-60 pointer-events-none' : 'hover:border-ink/50 dark:hover:border-zinc-500'}`}>
                 <UploadCloud className="w-10 h-10 text-ink dark:text-zinc-300 mx-auto mb-5 group-hover:-translate-y-0.5 transition-transform" />
                 <h3 className="text-2xl font-medium tracking-tightest text-ink dark:text-zinc-100 mb-2">Select a document</h3>
                 <p className="text-smoke dark:text-zinc-400 text-sm mb-7">PDF, JPG, or PNG up to 10MB.</p>
@@ -137,13 +144,14 @@ export default function Upload() {
                   id="file-upload"
                   className="hidden"
                   accept=".pdf,image/jpeg,image/png,image/jpg"
+                  disabled={extracting}
                   onChange={handleFileChange}
                 />
                 <label
                   htmlFor="file-upload"
-                  className="cursor-pointer bg-paper dark:bg-zinc-900 border border-ink/15 dark:border-zinc-700 text-ink dark:text-zinc-200 px-6 py-2.5 rounded-full text-sm font-medium hover:border-ink/40 dark:hover:border-zinc-500 transition-colors inline-block"
+                  className={`bg-paper dark:bg-zinc-900 border border-ink/15 dark:border-zinc-700 text-ink dark:text-zinc-200 px-6 py-2.5 rounded-full text-sm font-medium transition-colors inline-block ${extracting ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer hover:border-ink/40 dark:hover:border-zinc-500'}`}
                 >
-                  Browse Files
+                  {extracting ? 'Processing File...' : 'Browse Files'}
                 </label>
 
                 {file && (
@@ -156,6 +164,7 @@ export default function Upload() {
               </div>
 
               <button
+                ref={extractBtnRef}
                 onClick={handleExtract}
                 disabled={!file || extracting}
                 className="w-full mt-6 bg-ink dark:bg-zinc-100 text-paper dark:text-ink font-medium py-3.5 px-6 rounded-full hover:opacity-90 transition-opacity disabled:opacity-50 flex items-center justify-center gap-2 text-sm tracking-tightest"

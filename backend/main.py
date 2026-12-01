@@ -81,6 +81,12 @@ def _background_startup():
     except Exception as exc:
         logger.error(f"[startup] Initial expiry check failed: {exc}")
 
+    try:
+        ocr._get_ocr_engine()
+        logger.info("[startup] OCR engine pre-warmed.")
+    except Exception as exc:
+        logger.warning(f"[startup] OCR pre-warm skipped: {exc}")
+
 
 @app.on_event("startup")
 def startup_event():
