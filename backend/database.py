@@ -35,9 +35,9 @@ DATABASE_URL = _normalize_database_url(
 )
 
 IS_SQLITE = DATABASE_URL.startswith("sqlite")
-connect_args = {"check_same_thread": False} if IS_SQLITE else {}
+connect_args = {"check_same_thread": False} if IS_SQLITE else {"connect_timeout": 5}
 
-engine = create_engine(DATABASE_URL, connect_args=connect_args)
+engine = create_engine(DATABASE_URL, connect_args=connect_args, pool_pre_ping=True)
 
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 

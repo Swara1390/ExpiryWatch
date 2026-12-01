@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 from datetime import datetime, date
 import uuid
 import logging
+import threading
 
 import models, schemas, auth, ocr, tasks
 from database import engine, get_db, Base, SessionLocal
@@ -24,9 +25,6 @@ logging.basicConfig(
     format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
 )
 logger = logging.getLogger("expirytrack")
-
-# ── DB tables ─────────────────────────────────────────────────────────────────
-models.Base.metadata.create_all(bind=engine)
 
 # ── Rate limiter ──────────────────────────────────────────────────────────────
 limiter = Limiter(key_func=get_remote_address, default_limits=[settings.RATE_LIMIT_API])
@@ -59,19 +57,35 @@ app.add_middleware(
 
 
 # ── Startup ───────────────────────────────────────────────────────────────────
-@app.on_event("startup")
-def startup_event():
-    # Purge expired sessions
+def _background_startup():
+    """Run DB table creation, session cleanup, and initial expiry check without blocking $PORT bind."""
+    try:
+        models.Base.metadata.create_all(bind=engine)
+        logger.info("[startup] Database tables verified.")
+    except Exception as exc:
+        logger.error(f"[startup] Database initialization failed: {exc}")
+        return
+
     db = SessionLocal()
     try:
         count = cleanup_expired_sessions(db)
         if count:
             logger.info(f"[startup] Purged {count} expired session(s).")
+    except Exception as exc:
+        logger.error(f"[startup] Session cleanup failed: {exc}")
     finally:
         db.close()
 
+    try:
+        tasks.check_expiries(send_notifications=datetime.now().hour >= 12)
+    except Exception as exc:
+        logger.error(f"[startup] Initial expiry check failed: {exc}")
+
+
+@app.on_event("startup")
+def startup_event():
     tasks.start_scheduler()
-    tasks.check_expiries(send_notifications=datetime.now().hour >= 12)
+    threading.Thread(target=_background_startup, daemon=True).start()
     logger.info("[startup] ExpiryTrack backend ready.")
 
 
