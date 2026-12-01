@@ -10,10 +10,38 @@ import fitz  # PyMuPDF
 groq_client = Groq(api_key=settings.GROQ_API_KEY) if settings.GROQ_API_KEY else None
 
 TEXT_MODEL = "openai/gpt-oss-120b"
+_ocr_engine = None
+
+
+def _get_ocr_engine():
+    """Lazy-load RapidOCR on first image/scanned-PDF upload to keep startup fast."""
+    global _ocr_engine
+    if _ocr_engine is None:
+        from rapidocr_onnxruntime import RapidOCR
+        _ocr_engine = RapidOCR()
+    return _ocr_engine
+
+
+def extract_image_text(image_bytes: bytes) -> str:
+    """Run OCR on an image (PNG/JPG) and return detected text."""
+    try:
+        image = Image.open(io.BytesIO(image_bytes))
+        if image.mode != "RGB":
+            image = image.convert("RGB")
+        buf = io.BytesIO()
+        image.save(buf, format="PNG")
+        engine = _get_ocr_engine()
+        result, _ = engine(buf.getvalue())
+        if not result:
+            return ""
+        return "\n".join(line[1] for line in result if len(line) >= 2 and line[1]).strip()
+    except Exception as e:
+        print(f"Error running image OCR: {e}")
+        return ""
 
 
 def extract_pdf_text(file_bytes: bytes) -> str:
-    """Extract selectable text from up to the first 5 pages of a PDF."""
+    """Extract selectable text from up to the first 5 pages of a PDF, falling back to OCR for scanned PDFs."""
     try:
         doc = fitz.open("pdf", file_bytes)
         pages_text = []
@@ -21,7 +49,18 @@ def extract_pdf_text(file_bytes: bytes) -> str:
             text = doc[i].get_text().strip()
             if text:
                 pages_text.append(text)
-        return "\n\n".join(pages_text).strip()
+        joined = "\n\n".join(pages_text).strip()
+        if joined:
+            return joined
+
+        # Fallback for scanned/image-only PDFs (first 2 pages)
+        ocr_pages = []
+        for i in range(min(len(doc), 2)):
+            pix = doc[i].get_pixmap(matrix=fitz.Matrix(2, 2))
+            text = extract_image_text(pix.tobytes("png"))
+            if text:
+                ocr_pages.append(text)
+        return "\n\n".join(ocr_pages).strip()
     except Exception as e:
         print(f"Error extracting PDF text: {e}")
         return ""
@@ -57,13 +96,14 @@ def extract_expiry_info_vision(file_bytes: bytes, filename: str):
     if not groq_client:
         raise ValueError("GROQ_API_KEY is not configured in the backend .env file. Please add it for AI extraction to work.")
 
-    extracted_text = ""
     if filename.lower().endswith(".pdf"):
         extracted_text = extract_pdf_text(file_bytes)
+    else:
+        extracted_text = extract_image_text(file_bytes)
 
     if not extracted_text:
         raise ValueError(
-            "No selectable text found in this document. Currently only text-based PDFs are supported for automatic extraction (please use Manual Entry for scanned images)."
+            "Could not detect any readable text in this document. Please try a clearer image/PDF or use Manual Entry."
         )
 
     prompt = f"""Analyze the following document text (and filename) and extract two fields:
