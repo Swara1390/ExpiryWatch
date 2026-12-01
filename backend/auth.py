@@ -1,3 +1,4 @@
+import os
 import bcrypt
 from fastapi import Request, HTTPException, status, Depends
 from sqlalchemy.orm import Session
@@ -6,6 +7,8 @@ import models
 import secrets
 import datetime
 import re
+
+IS_SECURE_COOKIE = bool(os.getenv("RENDER") or os.getenv("ENVIRONMENT") == "production")
 
 # ── Password strength ────────────────────────────────────────────────────────
 

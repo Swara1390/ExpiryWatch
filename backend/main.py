@@ -1,5 +1,8 @@
 from fastapi import FastAPI, Depends, HTTPException, status, UploadFile, File, Form, Response, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
+from pathlib import Path
 from slowapi import Limiter, _rate_limit_exceeded_handler
 from slowapi.util import get_remote_address
 from slowapi.errors import RateLimitExceeded
@@ -97,7 +100,7 @@ def signup(request: Request, user: schemas.UserCreate, response: Response, db: S
         value=session_id,
         httponly=True,
         samesite="lax",
-        secure=False,       # set True when behind HTTPS
+        secure=auth.IS_SECURE_COOKIE,
         max_age=7 * 24 * 3600,
     )
     new_user.session_id = session_id
@@ -122,7 +125,7 @@ def login(request: Request, user: schemas.UserCreate, response: Response, db: Se
         value=session_id,
         httponly=True,
         samesite="lax",
-        secure=False,
+        secure=auth.IS_SECURE_COOKIE,
         max_age=7 * 24 * 3600,
     )
     logger.info(f"[login] User authenticated: {clean_email}")
@@ -152,8 +155,13 @@ def logout(response: Response, request: Request, db: Session = Depends(get_db)):
             db.delete(db_session)
             db.commit()
 
-    response.delete_cookie("session_id")
+    response.delete_cookie("session_id", httponly=True, samesite="lax", secure=auth.IS_SECURE_COOKIE)
     return {"message": "Logged out successfully"}
+
+
+@app.get("/api/health")
+def health_check():
+    return {"status": "ok"}
 
 
 @app.get("/api/me", response_model=schemas.UserResponse)
@@ -293,3 +301,20 @@ def delete_document(
     db.delete(doc)
     db.commit()
     return {"message": "Document deleted"}
+
+
+# ── Serve built React frontend (single-service deployment) ────────────────────
+FRONTEND_DIST = Path(__file__).resolve().parent.parent / "frontend" / "dist"
+
+if (FRONTEND_DIST / "assets").is_dir():
+    app.mount("/assets", StaticFiles(directory=FRONTEND_DIST / "assets"), name="assets")
+
+
+@app.get("/{full_path:path}")
+def serve_spa(full_path: str):
+    if full_path == "api" or full_path.startswith("api/"):
+        raise HTTPException(status_code=404, detail="Not found")
+    index_file = FRONTEND_DIST / "index.html"
+    if index_file.is_file():
+        return FileResponse(index_file)
+    raise HTTPException(status_code=404, detail="Frontend build not found")

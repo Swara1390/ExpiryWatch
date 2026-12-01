@@ -1,0 +1,13 @@
+fastapi
+uvicorn[standard]
+sqlalchemy
+bcrypt
+groq
+pillow
+pymupdf
+apscheduler<4
+python-multipart
+python-dotenv
+pydantic[email]
+slowapi
+psycopg2-binary
