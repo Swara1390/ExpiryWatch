@@ -14,11 +14,11 @@ _ocr_engine = None
 
 
 def _get_ocr_engine():
-    """Lazy-load RapidOCR on first image/scanned-PDF upload (angle_cls disabled for speed)."""
+    """Lazy-load RapidOCR on first image/scanned-PDF upload."""
     global _ocr_engine
     if _ocr_engine is None:
         from rapidocr_onnxruntime import RapidOCR
-        _ocr_engine = RapidOCR(use_angle_cls=False)
+        _ocr_engine = RapidOCR()
     return _ocr_engine
 
 
@@ -29,13 +29,13 @@ def extract_image_text(image_bytes: bytes) -> str:
         if image.mode != "RGB":
             image = image.convert("RGB")
         # Downscale large images to keep CPU inference fast & memory low on Render free tier
-        max_dim = 1000
+        max_dim = 768
         if max(image.size) > max_dim:
             image.thumbnail((max_dim, max_dim), Image.Resampling.LANCZOS)
         buf = io.BytesIO()
         image.save(buf, format="PNG")
         engine = _get_ocr_engine()
-        result, _ = engine(buf.getvalue())
+        result, _ = engine(buf.getvalue(), use_cls=False)
         if not result:
             return ""
         return "\n".join(line[1] for line in result if len(line) >= 2 and line[1]).strip()
